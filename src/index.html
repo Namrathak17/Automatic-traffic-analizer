@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Circle Junction Traffic Control</title>
+  <style>
+    :root {
+      --sand: #efe4d2;
+      --paper: rgba(255, 251, 245, 0.94);
+      --ink: #182028;
+      --muted: #62707b;
+      --accent: #1f5f5b;
+      --accent-soft: #dff0eb;
+      --road: #2d3238;
+      --lane: #f8d36d;
+      --red: #d64545;
+      --yellow: #efb814;
+      --green: #2b9348;
+      --border: #dccdb8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Georgia, "Trebuchet MS", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(244, 201, 93, 0.35), transparent 26%),
+        radial-gradient(circle at bottom right, rgba(31, 95, 91, 0.16), transparent 30%),
+        linear-gradient(135deg, #f4ebde, #eef4ef);
+      min-height: 100vh;
+    }
+
+    .page {
+      width: min(1280px, calc(100% - 28px));
+      margin: 22px auto 28px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .hero, .panel {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: 0 18px 40px rgba(37, 44, 52, 0.08);
+    }
+
+    .hero {
+      padding: 24px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(2rem, 3.7vw, 3.6rem);
+      letter-spacing: 0.02em;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 860px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.94rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 18px;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .section-title {
+      margin: 0 0 14px;
+      font-size: 1.22rem;
+    }
+
+    .video-shell {
+      border-radius: 22px;
+      overflow: hidden;
+      border: 4px solid #27473a;
+      background: #09110d;
+    }
+
+    .video-shell img {
+      width: 100%;
+      display: block;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #06100b;
+    }
+
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .stat {
+      background: #f8f2e8;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .stat span {
+      display: block;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 1rem;
+      line-height: 1.4;
+    }
+
+    .junction {
+      position: relative;
+      min-height: 520px;
+      border-radius: 24px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at center, #739b77 0 80px, #6b946f 80px 108px, transparent 108px),
+        linear-gradient(90deg, transparent 41%, var(--road) 41%, var(--road) 59%, transparent 59%),
+        linear-gradient(transparent 41%, var(--road) 41%, var(--road) 59%, transparent 59%),
+        linear-gradient(135deg, #d8cfbe, #e9e0d0);
+      border: 1px solid var(--border);
+      isolation: isolate;
+    }
+
+    .junction::before,
+    .junction::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .junction::before {
+      background:
+        linear-gradient(90deg, transparent 49.4%, var(--lane) 49.4%, var(--lane) 50.6%, transparent 50.6%),
+        linear-gradient(transparent 49.4%, var(--lane) 49.4%, var(--lane) 50.6%, transparent 50.6%);
+      opacity: 0.65;
+    }
+
+    .roundabout {
+      position: absolute;
+      inset: 50%;
+      width: 172px;
+      height: 172px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, #8fba8d 0 44%, #55795a 45% 60%, #3f4840 61% 100%);
+      box-shadow: inset 0 0 0 12px #2d3238;
+      display: grid;
+      place-items: center;
+      color: white;
+      text-align: center;
+      font-weight: 700;
+      z-index: 1;
+    }
+
+    .roundabout small {
+      display: block;
+      font-weight: 400;
+      opacity: 0.9;
+      margin-top: 6px;
+    }
+
+    .road-tag,
+    .signal-box {
+      position: absolute;
+      z-index: 2;
+    }
+
+    .road-tag {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 251, 245, 0.95);
+      border: 1px solid var(--border);
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(28, 34, 40, 0.10);
+    }
+
+    .road-north { top: 14px; left: 50%; transform: translateX(-50%); }
+    .road-east { right: 14px; top: 50%; transform: translateY(-50%); }
+    .road-south { bottom: 14px; left: 50%; transform: translateX(-50%); }
+    .road-west { left: 14px; top: 50%; transform: translateY(-50%); }
+
+    .signal-box {
+      width: 120px;
+      padding: 12px;
+      border-radius: 18px;
+      background: rgba(255, 248, 238, 0.94);
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 28px rgba(28, 34, 40, 0.12);
+    }
+
+    .signal-box strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.94rem;
+    }
+
+    .signal-lights {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .signal-text {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .signal-north { top: 92px; left: 50%; transform: translateX(-50%); }
+    .signal-east { right: 88px; top: 50%; transform: translateY(-50%); }
+    .signal-south { bottom: 92px; left: 50%; transform: translateX(-50%); }
+    .signal-west { left: 88px; top: 50%; transform: translateY(-50%); }
+
+    .light {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #cabda8;
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,0.08);
+    }
+
+    .light.red.active { background: var(--red); }
+    .light.yellow.active { background: var(--yellow); }
+    .light.green.active { background: var(--green); }
+
+    .side-stack {
+      display: grid;
+      gap: 16px;
+    }
+
+    .phase-card,
+    .controls,
+    .legend {
+      background: #f8f2e8;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      padding: 16px;
+    }
+
+    .phase-card strong {
+      display: block;
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+    }
+
+    .phase-card p,
+    .legend p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .road-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .road-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.42);
+    }
+
+    .road-item span:last-child {
+      font-weight: 700;
+    }
+
+    .controls {
+      display: grid;
+      gap: 10px;
+    }
+
+    .controls button {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: white;
+      background: var(--accent);
+    }
+
+    .controls button.secondary { background: #577590; }
+    .controls button.warn { background: #bc4749; }
+    .controls button.reset { background: #6c757d; }
+
+    .legend-grid {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .meta {
+        grid-template-columns: 1fr;
+      }
+
+      .junction {
+        min-height: 620px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .junction {
+        min-height: 690px;
+      }
+
+      .signal-north { top: 88px; }
+      .signal-south { bottom: 88px; }
+      .signal-east { right: 18px; top: 58%; }
+      .signal-west { left: 18px; top: 58%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <h1>4-Road Circle Junction Demo</h1>
+      <p>This view shows a four-road roundabout with automatic signal control. The system reads movement from the live footage and updates the north-south and east-west phases on its own, without manual demo controls.</p>
+      <div class="badge-row">
+        <span class="badge" id="modeBadge">Loading signal mode...</span>
+        <span class="badge" id="phaseBadge">Checking active phase...</span>
+      </div>
+    </section>
+
+    <section class="layout">
+      <div class="panel">
+        <h2 class="section-title">Circle Camera Feed</h2>
+        <div class="video-shell">
+          <img id="videoFeed" src="/video" alt="Circle junction traffic feed"/>
+        </div>
+        <div class="meta">
+          <div class="stat">
+            <span>Video Source</span>
+            <strong id="videoPath">Loading...</strong>
+          </div>
+          <div class="stat">
+            <span>Video Status</span>
+            <strong id="videoStatus">Starting...</strong>
+          </div>
+          <div class="stat">
+            <span>Vehicle Count</span>
+            <strong id="vehicleCount">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">Named Roads And Signals</h2>
+        <div class="junction">
+          <div class="roundabout">
+            City Circle
+            <small>4-road meeting point</small>
+          </div>
+
+          <div class="road-tag road-north">North Avenue</div>
+          <div class="road-tag road-east">Market Road</div>
+          <div class="road-tag road-south">Station Road</div>
+          <div class="road-tag road-west">Lake Road</div>
+
+          <div class="signal-box signal-north">
+            <strong>North Avenue</strong>
+            <div class="signal-lights">
+              <div class="light red" id="north-red"></div>
+              <div class="light yellow" id="north-yellow"></div>
+              <div class="light green" id="north-green"></div>
+            </div>
+            <div class="signal-text" id="northText">RED</div>
+          </div>
+
+          <div class="signal-box signal-east">
+            <strong>Market Road</strong>
+            <div class="signal-lights">
+              <div class="light red" id="east-red"></div>
+              <div class="light yellow" id="east-yellow"></div>
+              <div class="light green" id="east-green"></div>
+            </div>
+            <div class="signal-text" id="eastText">GREEN</div>
+          </div>
+
+          <div class="signal-box signal-south">
+            <strong>Station Road</strong>
+            <div class="signal-lights">
+              <div class="light red" id="south-red"></div>
+              <div class="light yellow" id="south-yellow"></div>
+              <div class="light green" id="south-green"></div>
+            </div>
+            <div class="signal-text" id="southText">RED</div>
+          </div>
+
+          <div class="signal-box signal-west">
+            <strong>Lake Road</strong>
+            <div class="signal-lights">
+              <div class="light red" id="west-red"></div>
+              <div class="light yellow" id="west-yellow"></div>
+              <div class="light green" id="west-green"></div>
+            </div>
+            <div class="signal-text" id="westText">GREEN</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="layout">
+      <div class="panel side-stack">
+        <div class="phase-card">
+          <strong id="phaseTitle">Current flow is updating...</strong>
+          <p id="phaseDescription">The dashboard is syncing the active roads and signal colors.</p>
+          <div class="road-list">
+            <div class="road-item"><span>North Avenue</span><span id="northSummary">RED</span></div>
+            <div class="road-item"><span>Market Road</span><span id="eastSummary">GREEN</span></div>
+            <div class="road-item"><span>Station Road</span><span id="southSummary">RED</span></div>
+            <div class="road-item"><span>Lake Road</span><span id="westSummary">GREEN</span></div>
+            <div class="road-item"><span>North load</span><span id="northLoad">0</span></div>
+            <div class="road-item"><span>East load</span><span id="eastLoad">0</span></div>
+            <div class="road-item"><span>South load</span><span id="southLoad">0</span></div>
+            <div class="road-item"><span>West load</span><span id="westLoad">0</span></div>
+          </div>
+        </div>
+
+        <div class="legend">
+          <strong>Color Reading</strong>
+          <div class="legend-grid">
+            <div class="legend-row"><div class="light red active"></div><span>Red: stop vehicles on that road</span></div>
+            <div class="legend-row"><div class="light yellow active"></div><span>Yellow: prepare to switch phase</span></div>
+            <div class="legend-row"><div class="light green active"></div><span>Green: allow vehicles to move</span></div>
+          </div>
+          <p style="margin-top:12px;">North Avenue and Station Road share one phase. Market Road and Lake Road share the opposite phase.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">Automatic Signal Notes</h2>
+        <div class="legend">
+          <p>The system compares movement in the four entry zones of the roundabout video. When north-south traffic becomes heavier, North Avenue and Station Road get green. When east-west traffic becomes heavier, Market Road and Lake Road get green. During a phase change, all roads briefly show yellow.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function setLight(prefix, state) {
+      ["red", "yellow", "green"].forEach(color => {
+        document.getElementById(`${prefix}-${color}`).classList.toggle("active", color.toUpperCase() === state);
+      });
+      document.getElementById(`${prefix}Text`).innerText = state;
+      document.getElementById(`${prefix}Summary`).innerText = state;
+    }
+
+    function getPhaseCopy(signal) {
+      if (signal.mode.includes("north-south")) {
+        return {
+          title: "North-south traffic has priority",
+          description: "The system found stronger movement on North Avenue and Station Road, so that pair currently has the green phase through the circle.",
+          phase: "Automatic phase: North and South open"
+        };
+      }
+
+      if (signal.mode.includes("switching")) {
+        return {
+          title: "The junction is changing phase",
+          description: "A brief yellow transition is running so the active direction can switch safely before the next road pair gets green.",
+          phase: "Automatic phase: yellow transition"
+        };
+      }
+
+      return {
+        title: "East-west traffic has priority",
+        description: "The system found stronger movement on Market Road and Lake Road, so that pair currently has the green phase through the circle.",
+        phase: "Automatic phase: East and West open"
+      };
+    }
+
+    function renderStatus(data) {
+      const signal = data.signal;
+      const northSouthState = signal.lane1;
+      const eastWestState = signal.lane2;
+      const phase = getPhaseCopy(signal);
+
+      document.getElementById("modeBadge").innerText = signal.mode;
+      document.getElementById("phaseBadge").innerText = phase.phase;
+      document.getElementById("phaseTitle").innerText = phase.title;
+      document.getElementById("phaseDescription").innerText = phase.description;
+      document.getElementById("vehicleCount").innerText = signal.vehicleCount;
+      document.getElementById("videoPath").innerText = data.videoPath || "Not available";
+      document.getElementById("videoStatus").innerText = data.videoStatus || "Unknown";
+      document.getElementById("northLoad").innerText = signal.northCount;
+      document.getElementById("eastLoad").innerText = signal.eastCount;
+      document.getElementById("southLoad").innerText = signal.southCount;
+      document.getElementById("westLoad").innerText = signal.westCount;
+
+      setLight("north", northSouthState);
+      setLight("south", northSouthState);
+      setLight("east", eastWestState);
+      setLight("west", eastWestState);
+    }
+
+    async function refreshStatus() {
+      const response = await fetch("/status");
+      const data = await response.json();
+      renderStatus(data);
+      document.getElementById("videoFeed").src = "/video?" + Date.now();
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 1200);
+  </script>
+</body>
+</html>
